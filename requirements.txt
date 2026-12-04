@@ -1,0 +1,107 @@
+# =============================================================================
+#  md2pdf — dépendances
+# =============================================================================
+#
+#  md2pdf.py n'utilise QUE la bibliothèque standard de Python 3.10+.
+#  => Aucun paquet PyPI n'est requis ; ce fichier n'installe rien via pip :
+#
+#     pip install -r requirements.txt      # n'installe aucun paquet (normal)
+#
+#  Toutes les dépendances sont des outils SYSTÈME, appelés en sous-processus.
+#  Diagnostic automatique (état + commande d'installation pour VOTRE système) :
+#
+#     ./md2pdf.py --check-deps
+#
+# -----------------------------------------------------------------------------
+#  Quels outils pour quel usage ?
+# -----------------------------------------------------------------------------
+#
+#  Outil                     Obligatoire ?   Utilisé pour
+#  ------------------------  --------------  ----------------------------------
+#  python3 (>= 3.10)         oui             exécuter le script
+#  pandoc (>= 2.0 ;          oui             toutes les conversions
+#          >= 2.19 conseillé)
+#  lualatex (ou xelatex,     pdf, ps, djvu   composition du PDF
+#   tectonic, pdflatex)
+#  police DejaVu Sans Mono   conseillé       filets des schémas ASCII (┌─┐)
+#  fontconfig (fc-list)      conseillé       vérifier la présence de la police
+#  texlive-lang-french       documents FR    césure / typographie française
+#  asciidoctor               entrée .adoc    AsciiDoc -> DocBook (pandoc ne lit
+#                                            pas l'AsciiDoc)
+#  pdftops (poppler)         sortie ps       PDF -> PostScript (à défaut :
+#   ou pdf2ps (ghostscript)                  pdf2ps)
+#  pdf2djvu                  sortie djvu     PDF -> DjVu
+#  ebook-convert (calibre)   mobi, azw3      EPUB -> MOBI / AZW3
+#
+#  EPUB 2/3, FB2, HTML, DOCX, ODT, RTF et LaTeX ne demandent que pandoc.
+#
+# -----------------------------------------------------------------------------
+#  Debian / Ubuntu / Linux Mint
+# -----------------------------------------------------------------------------
+#  Minimal (Markdown -> PDF, EPUB, HTML...) :
+#    sudo apt update
+#    sudo apt install pandoc texlive-luatex texlive-latex-recommended \
+#                     texlive-latex-extra texlive-fonts-recommended lmodern \
+#                     fonts-dejavu-core fontconfig
+#  Documents en français :
+#    sudo apt install texlive-lang-french
+#  AsciiDoc :
+#    sudo apt install asciidoctor
+#  PostScript, DjVu, MOBI/AZW3 :
+#    sudo apt install poppler-utils pdf2djvu calibre
+#
+# -----------------------------------------------------------------------------
+#  Fedora
+# -----------------------------------------------------------------------------
+#  sudo dnf install pandoc texlive-luatex texlive-collection-latexrecommended \
+#       texlive-collection-fontsrecommended 'tex(unicode-math.sty)' \
+#       'tex(framed.sty)' 'tex(upquote.sty)' 'tex(microtype.sty)' \
+#       'tex(parskip.sty)' 'tex(xurl.sty)' 'tex(bookmark.sty)' \
+#       'tex(footnotehyper.sty)' 'tex(french.ldf)' \
+#       dejavu-sans-mono-fonts fontconfig
+#  sudo dnf install rubygem-asciidoctor poppler-utils pdf2djvu calibre
+#
+#  Astuce : tout fichier LaTeX manquant (« File `xxx.sty' not found ») s'installe
+#  avec  sudo dnf install 'tex(xxx.sty)'
+#
+# -----------------------------------------------------------------------------
+#  RHEL / Rocky Linux / AlmaLinux / CentOS Stream (8, 9, 10)
+# -----------------------------------------------------------------------------
+#  1. Activer CRB et EPEL :
+#       Rocky / Alma / CentOS Stream :
+#         sudo dnf config-manager --set-enabled crb
+#         sudo dnf install epel-release
+#       RHEL (abonnement) :
+#         sudo subscription-manager repos --enable \
+#              codeready-builder-for-rhel-$(rpm -E %rhel)-$(arch)-rpms
+#         sudo dnf install \
+#  https://dl.fedoraproject.org/pub/epel/epel-release-latest-$(rpm -E %rhel).noarch.rpm
+#  2. Paquets (mêmes noms que Fedora ; la disponibilité varie selon la version) :
+#       sudo dnf install texlive-luatex texlive-collection-latexrecommended \
+#            texlive-collection-fontsrecommended dejavu-sans-mono-fonts \
+#            fontconfig poppler-utils
+#       sudo dnf install pandoc rubygem-asciidoctor
+#  3. Si un paquet est introuvable dans vos dépôts :
+#       pandoc      : binaire officiel (remplacer X.Y.Z par la dernière version
+#                     de https://github.com/jgm/pandoc/releases) :
+#                       curl -LO https://github.com/jgm/pandoc/releases/download/X.Y.Z/pandoc-X.Y.Z-linux-amd64.tar.gz
+#                       sudo tar xzf pandoc-X.Y.Z-linux-amd64.tar.gz --strip-components 1 -C /usr/local
+#       asciidoctor : sudo dnf install ruby && sudo gem install asciidoctor
+#       calibre     : installeur officiel
+#                       sudo -v && wget -nv -O- https://download.calibre-ebook.com/linux-installer.sh | sudo sh /dev/stdin
+#       pdf2djvu    : non packagé ; compiler https://github.com/jwilk/pdf2djvu
+#       .sty manquant : sudo dnf install 'tex(xxx.sty)'
+#
+# -----------------------------------------------------------------------------
+#  À titre indicatif : Arch Linux / macOS (Homebrew)
+# -----------------------------------------------------------------------------
+#  Arch  : sudo pacman -S --needed pandoc-cli texlive-basic texlive-latex \
+#            texlive-latexrecommended texlive-latexextra texlive-fontsrecommended \
+#            texlive-luatex texlive-langfrench ttf-dejavu fontconfig \
+#            asciidoctor poppler calibre        (pdf2djvu : AUR)
+#  macOS : brew install pandoc asciidoctor poppler
+#          brew install --cask mactex-no-gui calibre font-dejavu
+#
+# =============================================================================
+
+# (Volontairement aucune dépendance pip — bibliothèque standard uniquement.)
