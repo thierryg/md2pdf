@@ -1,126 +1,126 @@
-# md2pdf — Markdown & AsciiDoc vers PDF, PostScript, DjVu, EPUB et autres livres numériques
+# md2pdf — Markdown & AsciiDoc to PDF, PostScript, DjVu, EPUB, and Other E-Book Formats
 
-`md2pdf` est un outil en ligne de commande écrit en Python. Il convertit un document **Markdown** ou **AsciiDoc** en **PDF** de qualité typographique, en **PostScript** et en **DjVu**, ainsi qu'en livres numériques (**EPUB 2/3, FB2, MOBI, AZW3**). Il produit aussi du **HTML** autonome, du **DOCX**, de l'**ODT**, du **RTF** et du **LaTeX**.
+`md2pdf` is a command-line tool written in Python. It converts a **Markdown** or **AsciiDoc** document into typeset-quality **PDF**, **PostScript**, and **DjVu**, as well as e-books (**EPUB 2/3, FB2, MOBI, AZW3**). It also generates standalone **HTML**, **DOCX**, **ODT**, **RTF**, and **LaTeX**.
 
-Il s'appuie sur **pandoc**, sur un moteur **LaTeX** (lualatex de préférence) et, selon les formats, sur **Asciidoctor**, **poppler**, **pdf2djvu** et **Calibre**. Il ne dépend d'aucun paquet Python tiers.
+It relies on **pandoc**, a **LaTeX** engine (lualatex preferred), and, depending on the target format, **Asciidoctor**, **poppler**, **pdf2djvu**, and **Calibre**. It has no third-party Python dependencies.
 
 ---
 
-## Sommaire
+## Table of Contents
 
-1. [Fonctionnalités](#-fonctionnalités)
-2. [Formats pris en charge](#-formats-pris-en-charge)
-3. [Installation des dépendances](#-installation-des-dépendances)
-4. [Utilisation](#️-utilisation)
-5. [Référence des options](#-référence-des-options)
-6. [AsciiDoc : fonctionnement et particularités](#-asciidoc--fonctionnement-et-particularités)
-7. [Métadonnées : qui a priorité ?](#-métadonnées--qui-a-priorité-)
-8. [Robustesse et gestion d'erreurs](#️-robustesse-et-gestion-derreurs)
-9. [Codes de sortie](#-codes-de-sortie)
-10. [Dépannage](#-dépannage)
+1. [Features](#-features)
+2. [Supported Formats](#-supported-formats)
+3. [Installing Dependencies](#-installing-dependencies)
+4. [Usage](#️-usage)
+5. [Option Reference](#-option-reference)
+6. [AsciiDoc: How It Works and Caveats](#-asciidoc-how-it-works-and-caveats)
+7. [Metadata Precedence](#-metadata-precedence)
+8. [Robustness and Error Handling](#️-robustness-and-error-handling)
+9. [Exit Codes](#-exit-codes)
+10. [Troubleshooting](#-troubleshooting)
 11. [Architecture](#️-architecture)
-12. [Tests](#-tests)
+12. [Testing](#-testing)
 
 ---
 
-## 🚀 Fonctionnalités
+## 🚀 Features
 
-- **Deux langages d'entrée** : Markdown (pandoc, GFM, CommonMark) et AsciiDoc (via Asciidoctor).
-- **13 formats de sortie**, plusieurs par appel (`--to pdf,epub,mobi`), avec des groupes prêts à l'emploi : `ebooks`, `print`, `all`.
-- **Rendu PDF soigné** : LaTeX, table des matières cliquable, liens colorés, coloration syntaxique.
-- **Schémas ASCII préservés** : les filets `┌─┐` s'affichent avec la police `DejaVu Sans Mono`, y compris dans les blocs littéraux AsciiDoc.
-- **Intermédiaires réutilisés** : le PDF n'est produit qu'une fois pour `pdf`, `ps` et `djvu`, et l'EPUB qu'une fois pour `epub`, `mobi` et `azw3`.
-- **Diagnostic intégré** (`--check-deps`) : il détecte la distribution et donne la commande d'installation exacte.
-- **Conçu pour la production** : vérification préalable des dépendances, écriture atomique, contrôle du type réel des fichiers produits, délais, arrêt propre et codes de sortie normalisés. Voir [Robustesse](#️-robustesse-et-gestion-derreurs).
-- **Aucune dépendance Python** : bibliothèque standard uniquement (Python ≥ 3.10).
+- **Two input languages**: Markdown (pandoc, GFM, CommonMark) and AsciiDoc (via Asciidoctor).
+- **13 output formats**, several per run (`--to pdf,epub,mobi`), with predefined groups: `ebooks`, `print`, `all`.
+- **High-quality PDF output**: LaTeX, clickable table of contents, colored links, syntax highlighting.
+- **ASCII diagrams preserved**: box-drawing characters such as `┌─┐` are rendered with the `DejaVu Sans Mono` font, including inside AsciiDoc literal blocks.
+- **Intermediate files reused**: the PDF is generated only once for `pdf`, `ps`, and `djvu`, and the EPUB only once for `epub`, `mobi`, and `azw3`.
+- **Built-in diagnostics** (`--check-deps`): detects the Linux distribution and prints the exact install command.
+- **Production-ready**: upfront dependency checks, atomic writes, verification of the actual file type of each output, timeouts, graceful shutdown, and standardized exit codes. See [Robustness](#️-robustness-and-error-handling).
+- **No Python dependencies**: standard library only (Python ≥ 3.10).
 
 ---
 
-## 📚 Formats pris en charge
+## 📚 Supported Formats
 
-### Entrée
+### Input
 
-| Format | Extensions reconnues | Lecture |
+| Format | Recognized extensions | Reader |
 | :--- | :--- | :--- |
-| Markdown (pandoc) | `.md .markdown .mdown .mkd .mkdn .txt` | pandoc, directement |
-| GitHub Flavored Markdown | via `--from gfm` | pandoc, directement |
-| CommonMark | via `--from commonmark` | pandoc, directement |
-| **AsciiDoc** | `.adoc .asciidoc` (ou `--from asciidoc`) | Asciidoctor → DocBook 5 → pandoc |
+| Markdown (pandoc) | `.md .markdown .mdown .mkd .mkdn .txt` | pandoc, directly |
+| GitHub Flavored Markdown | via `--from gfm` | pandoc, directly |
+| CommonMark | via `--from commonmark` | pandoc, directly |
+| **AsciiDoc** | `.adoc .asciidoc` (or `--from asciidoc`) | Asciidoctor → DocBook 5 → pandoc |
 
-### Sortie (`--to`)
+### Output (`--to`)
 
-| Clé | Extension | Description | Chaîne de production | Outils requis |
+| Key | Extension | Description | Pipeline | Required tools |
 | :--- | :--- | :--- | :--- | :--- |
-| `pdf` | `.pdf` | PDF *(par défaut)* | pandoc + LaTeX | pandoc, lualatex/xelatex… |
-| `ps` | `.ps` | PostScript niveau 3 | PDF → `pdftops` (à défaut `pdf2ps`) | + poppler-utils ou ghostscript |
+| `pdf` | `.pdf` | PDF *(default)* | pandoc + LaTeX | pandoc, lualatex/xelatex… |
+| `ps` | `.ps` | PostScript Level 3 | PDF → `pdftops` (falls back to `pdf2ps`) | + poppler-utils or ghostscript |
 | `djvu` | `.djvu` | DjVu | PDF → `pdf2djvu` | + pdf2djvu |
 | `epub` | `.epub` | EPUB 3 | pandoc | pandoc |
-| `epub2` | `.epub` | EPUB 2 (vieilles liseuses) | pandoc | pandoc |
+| `epub2` | `.epub` | EPUB 2 (legacy e-readers) | pandoc | pandoc |
 | `fb2` | `.fb2` | FictionBook 2 | pandoc | pandoc |
-| `mobi` | `.mobi` | Mobipocket (anciens Kindle) | EPUB → `ebook-convert` | + Calibre |
+| `mobi` | `.mobi` | Mobipocket (older Kindle devices) | EPUB → `ebook-convert` | + Calibre |
 | `azw3` | `.azw3` | Kindle KF8 | EPUB → `ebook-convert` | + Calibre |
-| `html` | `.html` | HTML5 autonome (images embarquées) | pandoc | pandoc |
+| `html` | `.html` | Standalone HTML5 (embedded images) | pandoc | pandoc |
 | `docx` | `.docx` | Microsoft Word | pandoc | pandoc |
-| `odt` | `.odt` | OpenDocument Texte | pandoc | pandoc |
+| `odt` | `.odt` | OpenDocument Text | pandoc | pandoc |
 | `rtf` | `.rtf` | Rich Text Format | pandoc | pandoc |
-| `tex` | `.tex` | Source LaTeX autonome | pandoc | pandoc |
+| `tex` | `.tex` | Standalone LaTeX source | pandoc | pandoc |
 
-**Groupes** : `ebooks` = epub, fb2, mobi, azw3 · `print` = pdf, ps, djvu · `all` = tous les formats (sauf epub2).
-**Alias** : `epub3`, `htm`, `html5`, `postscript`, `kindle`/`kf8` (azw3), `latex` (tex), `fictionbook` (fb2).
+**Groups**: `ebooks` = epub, fb2, mobi, azw3 · `print` = pdf, ps, djvu · `all` = every format (except epub2).
+**Aliases**: `epub3`, `htm`, `html5`, `postscript`, `kindle`/`kf8` (azw3), `latex` (tex), `fictionbook` (fb2).
 
-> ℹ️ Amazon n'accepte plus le MOBI pour l'envoi vers Kindle (« Send to Kindle ») : utilisez l'**EPUB**, ou l'**AZW3** pour un transfert par câble. Le MOBI reste utile pour les anciennes liseuses.
+> ℹ️ Amazon no longer accepts MOBI files through Send to Kindle: use **EPUB**, or **AZW3** for USB transfer. MOBI is still useful for older e-readers.
 
-`./md2pdf.py --list-formats` affiche cette liste depuis le programme.
+`./md2pdf.py --list-formats` prints this list from the program itself.
 
 ---
 
-## 📦 Installation des dépendances
+## 📦 Installing Dependencies
 
-> **Le plus simple** : lancez `./md2pdf.py --check-deps`. Le programme détecte votre distribution, liste ce qui manque et affiche la commande d'installation correspondante.
+> **Easiest path**: run `./md2pdf.py --check-deps`. The program detects your distribution, lists what is missing, and prints the matching install command.
 
-### Que faut-il installer ?
+### What Needs to Be Installed?
 
-| Outil | Nécessaire pour | Statut |
+| Tool | Required for | Status |
 | :--- | :--- | :--- |
-| Python ≥ 3.10 | exécuter le script | **obligatoire** |
-| pandoc ≥ 2.0 (≥ 2.19 conseillé) | toutes les conversions | **obligatoire** |
-| lualatex *(ou xelatex, tectonic, pdflatex)* | pdf, ps, djvu | selon formats |
-| police DejaVu Sans Mono + fontconfig | filets des schémas ASCII | conseillé |
-| texlive-lang-french (ou équivalent) | documents dont `lang` est `fr` | selon langue |
-| asciidoctor | entrée `.adoc` | selon entrée |
-| pdftops (poppler) **ou** pdf2ps (ghostscript) | ps | selon formats |
-| pdf2djvu | djvu | selon formats |
-| ebook-convert (Calibre) | mobi, azw3 | selon formats |
+| Python ≥ 3.10 | running the script | **required** |
+| pandoc ≥ 2.0 (≥ 2.19 recommended) | all conversions | **required** |
+| lualatex *(or xelatex, tectonic, pdflatex)* | pdf, ps, djvu | format-dependent |
+| DejaVu Sans Mono font + fontconfig | box-drawing characters in ASCII diagrams | recommended |
+| texlive-lang-french (or equivalent) | documents whose `lang` is `fr` | language-dependent |
+| asciidoctor | `.adoc` input | input-dependent |
+| pdftops (poppler) **or** pdf2ps (ghostscript) | ps | format-dependent |
+| pdf2djvu | djvu | format-dependent |
+| ebook-convert (Calibre) | mobi, azw3 | format-dependent |
 
-Les formats epub, epub2, fb2, html, docx, odt, rtf et tex ne demandent **que pandoc**.
+The epub, epub2, fb2, html, docx, odt, rtf, and tex formats require **only pandoc**.
 
 ### 🐧 Debian / Ubuntu / Linux Mint
 
 ```bash
 sudo apt update
 
-# Socle : Markdown -> PDF, EPUB, HTML, DOCX...
+# Core: Markdown -> PDF, EPUB, HTML, DOCX...
 sudo apt install pandoc \
                  texlive-luatex texlive-latex-recommended texlive-latex-extra \
                  texlive-fonts-recommended lmodern \
                  fonts-dejavu-core fontconfig
 
-# Documents en français (césure, typographie, babel « french »)
+# French-language documents (hyphenation, typography, babel "french")
 sudo apt install texlive-lang-french
 
-# Entrée AsciiDoc
+# AsciiDoc input
 sudo apt install asciidoctor
 
-# Sorties PostScript, DjVu, MOBI/AZW3
+# PostScript, DjVu, MOBI/AZW3 output
 sudo apt install poppler-utils pdf2djvu calibre
 ```
 
-> Versions de pandoc des dépôts : Ubuntu 22.04 et Mint 21 fournissent pandoc 2.9 (suffisant), Debian 12 la 2.17, Ubuntu 24.04 et Mint 22 la 3.1. Pour une version plus récente, utilisez le paquet `.deb` officiel : <https://github.com/jgm/pandoc/releases>.
+> Pandoc versions in the distribution repositories: Ubuntu 22.04 and Mint 21 ship pandoc 2.9 (sufficient), Debian 12 ships 2.17, and Ubuntu 24.04 and Mint 22 ship 3.1. For a newer version, use the official `.deb` package: <https://github.com/jgm/pandoc/releases>.
 
 ### 🎩 Fedora
 
 ```bash
-# Socle. 'tex(xxx.sty)' installe le paquet TeX qui fournit ce fichier
+# Core. 'tex(xxx.sty)' installs the TeX package that provides that file
 sudo dnf install pandoc texlive-luatex \
      texlive-collection-latexrecommended texlive-collection-fontsrecommended \
      'tex(unicode-math.sty)' 'tex(framed.sty)' 'tex(upquote.sty)' \
@@ -128,7 +128,7 @@ sudo dnf install pandoc texlive-luatex \
      'tex(bookmark.sty)' 'tex(footnotehyper.sty)' \
      dejavu-sans-mono-fonts fontconfig
 
-# Documents en français
+# French-language documents
 sudo dnf install 'tex(french.ldf)'
 
 # AsciiDoc, PostScript, DjVu, MOBI/AZW3
@@ -137,38 +137,38 @@ sudo dnf install rubygem-asciidoctor poppler-utils pdf2djvu calibre
 
 ### 🎩 Red Hat Enterprise Linux / Rocky Linux / AlmaLinux / CentOS Stream
 
-Sur RHEL et ses dérivés, une partie des paquets vient d'**EPEL**, qui dépend lui-même du dépôt **CRB** (CodeReady Builder).
+On RHEL and its derivatives, some packages come from **EPEL**, which itself depends on the **CRB** (CodeReady Builder) repository.
 
 ```bash
-# 1. Activer CRB + EPEL
-#   Rocky / Alma / CentOS Stream :
+# 1. Enable CRB + EPEL
+#   Rocky / Alma / CentOS Stream:
 sudo dnf config-manager --set-enabled crb
 sudo dnf install epel-release
-#   RHEL (avec abonnement) :
+#   RHEL (with a subscription):
 sudo subscription-manager repos --enable codeready-builder-for-rhel-$(rpm -E %rhel)-$(arch)-rpms
 sudo dnf install https://dl.fedoraproject.org/pub/epel/epel-release-latest-$(rpm -E %rhel).noarch.rpm
 
-# 2. Paquets (la disponibilité varie selon la version majeure)
+# 2. Packages (availability varies by major release)
 sudo dnf install texlive-luatex texlive-collection-latexrecommended \
      texlive-collection-fontsrecommended dejavu-sans-mono-fonts fontconfig \
      poppler-utils
 sudo dnf install pandoc rubygem-asciidoctor
 ```
 
-Si un outil manque dans vos dépôts :
+If a tool is missing from your repositories:
 
-| Outil | Solution |
+| Tool | Workaround |
 | :--- | :--- |
-| pandoc | Binaire officiel. Remplacez `X.Y.Z` par la dernière version publiée sur <https://github.com/jgm/pandoc/releases> :<br>`curl -LO https://github.com/jgm/pandoc/releases/download/X.Y.Z/pandoc-X.Y.Z-linux-amd64.tar.gz`<br>`sudo tar xzf pandoc-X.Y.Z-linux-amd64.tar.gz --strip-components 1 -C /usr/local` |
+| pandoc | Official binary. Replace `X.Y.Z` with the latest release listed at <https://github.com/jgm/pandoc/releases>:<br>`curl -LO https://github.com/jgm/pandoc/releases/download/X.Y.Z/pandoc-X.Y.Z-linux-amd64.tar.gz`<br>`sudo tar xzf pandoc-X.Y.Z-linux-amd64.tar.gz --strip-components 1 -C /usr/local` |
 | asciidoctor | `sudo dnf install ruby && sudo gem install asciidoctor` |
-| calibre | Installeur officiel : `sudo -v && wget -nv -O- https://download.calibre-ebook.com/linux-installer.sh \| sudo sh /dev/stdin` |
-| pdf2djvu | Non packagé : compilez <https://github.com/jwilk/pdf2djvu> |
-| fichier `.sty` / `.ldf` manquant | `sudo dnf install 'tex(nom.sty)'` |
+| calibre | Official installer: `sudo -v && wget -nv -O- https://download.calibre-ebook.com/linux-installer.sh \| sudo sh /dev/stdin` |
+| pdf2djvu | Not packaged: build from source at <https://github.com/jwilk/pdf2djvu> |
+| missing `.sty` / `.ldf` file | `sudo dnf install 'tex(name.sty)'` |
 
-### À titre indicatif : Arch Linux et macOS
+### For Reference: Arch Linux and macOS
 
 ```bash
-# Arch / Manjaro (pdf2djvu : AUR)
+# Arch / Manjaro (pdf2djvu: AUR)
 sudo pacman -S --needed pandoc-cli texlive-basic texlive-latex texlive-latexrecommended \
      texlive-latexextra texlive-fontsrecommended texlive-luatex texlive-langfrench \
      ttf-dejavu fontconfig asciidoctor poppler calibre
@@ -178,235 +178,236 @@ brew install pandoc asciidoctor poppler
 brew install --cask mactex-no-gui calibre font-dejavu
 ```
 
-### Installer le script
+### Installing the Script
 
 ```bash
 chmod +x md2pdf.py
-sudo install -m 0755 md2pdf.py /usr/local/bin/md2pdf   # facultatif : installation globale
+sudo install -m 0755 md2pdf.py /usr/local/bin/md2pdf   # optional: system-wide install
 md2pdf --check-deps
 ```
 
 ---
 
-## 🛠️ Utilisation
+## 🛠️ Usage
 
 ```text
-md2pdf [options] ENTRÉE [SORTIE]
+md2pdf [options] INPUT [OUTPUT]
 ```
 
-- **Un seul format** : `SORTIE` est le fichier produit. Le format est déduit de son extension si `--to` est absent.
-- **Plusieurs formats** : `SORTIE` (ou `--outdir`) est un répertoire.
-- **Sans `SORTIE`** : les fichiers sont créés à côté de la source, avec le même nom de base.
+- **Single format**: `OUTPUT` is the output file. If `--to` is omitted, the format is inferred from its extension.
+- **Multiple formats**: `OUTPUT` (or `--outdir`) is a directory.
+- **No `OUTPUT`**: files are created next to the source, with the same base name.
 
-### Exemples
+### Examples
 
 ```bash
-# Markdown -> PDF (rapport.pdf à côté de la source)
-./md2pdf.py rapport.md
+# Markdown -> PDF (report.pdf next to the source)
+./md2pdf.py report.md
 
 # AsciiDoc -> PDF
 ./md2pdf.py guide.adoc
 
-# Nom de sortie et moteur imposés
-./md2pdf.py rapport.md final.pdf --engine xelatex
+# Explicit output name and engine
+./md2pdf.py report.md final.pdf --engine xelatex
 
-# Format déduit de l'extension de sortie
-./md2pdf.py rapport.md livre.epub
+# Format inferred from the output extension
+./md2pdf.py report.md book.epub
 
-# Plusieurs formats dans un répertoire
-./md2pdf.py livre.md --to pdf,epub,mobi --outdir build/
+# Multiple formats into a directory
+./md2pdf.py book.md --to pdf,epub,mobi --outdir build/
 
-# Tous les livres numériques, avec couverture, en français
-./md2pdf.py livre.adoc --to ebooks --cover couverture.jpg --lang fr
+# All e-book formats, with a cover image, in French
+./md2pdf.py book.adoc --to ebooks --cover cover.jpg --lang fr
 
-# Formats d'impression : PDF + PostScript + DjVu (un seul passage LaTeX)
-./md2pdf.py these.md --to print -d sortie/
+# Print formats: PDF + PostScript + DjVu (single LaTeX pass)
+./md2pdf.py thesis.md --to print -d output/
 
-# Tout produire ; un format en échec n'arrête pas les autres
+# Generate everything; a failing format does not stop the others
 ./md2pdf.py doc.md --to all -d dist/
 
-# Mise en page
+# Page layout
 ./md2pdf.py doc.md --margin 2cm --fontsize 12pt --papersize letter --no-toc -N
 
-# Attributs AsciiDoc
-./md2pdf.py manuel.adoc -a version=2.1 -a sectnums -a experimental
+# AsciiDoc attributes
+./md2pdf.py manual.adoc -a version=2.1 -a sectnums -a experimental
 
-# Argument brut transmis à pandoc (écrire --xarg=...)
+# Raw argument passed through to pandoc (use the --xarg=... form)
 ./md2pdf.py doc.md --xarg=--shift-heading-level-by=-1
 
-# Débogage : commandes exécutées + intermédiaires conservés
+# Debugging: print executed commands + keep intermediate files
 ./md2pdf.py doc.adoc -v --keep-temp
 ```
 
 ---
 
-## 📖 Référence des options
+## 📖 Option Reference
 
-| Option | Défaut | Description |
+| Option | Default | Description |
 | :--- | :--- | :--- |
-| `-t, --to FORMAT` | `pdf` | Format(s) de sortie. Option répétable, valeurs séparables par des virgules. Accepte les groupes et les alias. |
-| `-f, --from FORMAT` | `auto` | `markdown`, `gfm`, `commonmark` ou `asciidoc`. Avec `auto`, le format est déduit de l'extension. |
-| `-o, --output SORTIE` | — | Même rôle que l'argument positionnel `SORTIE`. |
-| `-d, --outdir DIR` | dossier de la source | Répertoire de sortie. |
-| `--engine` | auto | `lualatex`, `xelatex`, `tectonic` ou `pdflatex`. |
-| `--margin` | `2.4cm` | Marges : `2cm`, `25mm`, `1in`… |
+| `-t, --to FORMAT` | `pdf` | Output format(s). Repeatable; accepts comma-separated values, groups, and aliases. |
+| `-f, --from FORMAT` | `auto` | `markdown`, `gfm`, `commonmark`, or `asciidoc`. With `auto`, the format is inferred from the file extension. |
+| `-o, --output OUTPUT` | — | Same as the positional `OUTPUT` argument. |
+| `-d, --outdir DIR` | source directory | Output directory. |
+| `--engine` | auto | `lualatex`, `xelatex`, `tectonic`, or `pdflatex`. |
+| `--margin` | `2.4cm` | Margins: `2cm`, `25mm`, `1in`… |
 | `--papersize` | `a4` | `a4`, `a5`, `letter`… |
-| `--fontsize` | `11pt` | `10pt`, `11pt` ou `12pt`. |
-| `--toc` / `--no-toc` | avec | Table des matières. |
-| `--toc-depth` | `3` | Profondeur de la table des matières (1 à 6). |
-| `-N, --number-sections` | non | Numérote les sections. |
-| `--highlight-style` | `tango` | Style de coloration syntaxique. |
-| `--lang` | celle du document | Langue (`fr`, `fr-FR`, `en-US`…) : césure, guillemets, métadonnées des livres numériques. |
-| `--cover IMAGE` | — | Couverture des livres numériques (jpg, png, gif, svg). |
-| `--djvu-dpi` | `300` | Résolution du DjVu (72 à 1200). |
-| `-a, --adoc-attr` | — | Attribut AsciiDoc `nom`, `nom!` ou `nom=valeur` (répétable). |
-| `--adoc-safe-mode` | `safe` | Niveau de sécurité d'Asciidoctor : `unsafe`, `safe`, `server` ou `secure`. |
-| `--strict` | non | Les avertissements de pandoc et d'Asciidoctor deviennent des erreurs. |
-| `--fail-fast` / `--keep-going` | keep-going | Arrêt au premier échec, ou poursuite des autres formats. |
-| `--timeout S` | `600` | Délai maximal accordé à chaque outil externe. |
-| `--keep-temp` | non | Conserve le répertoire de travail (DocBook, PDF intermédiaire…). |
-| `--xarg=ARG` | — | Argument transmis tel quel à pandoc (répétable). |
-| `--check-deps` | — | Diagnostic des dépendances, puis sortie. |
-| `--list-formats` | — | Liste des formats, puis sortie. |
-| `-v` / `-q` | — | Mode bavard (commandes, durées, traces) ou silencieux. |
-| `--no-color` | — | Désactive la couleur (la variable `NO_COLOR` est aussi respectée). |
+| `--fontsize` | `11pt` | `10pt`, `11pt`, or `12pt`. |
+| `--toc` / `--no-toc` | enabled | Table of contents. |
+| `--toc-depth` | `3` | Table of contents depth (1 to 6). |
+| `-N, --number-sections` | off | Number sections. |
+| `--highlight-style` | `tango` | Syntax highlighting style. |
+| `--lang` | document's language | Language (`fr`, `fr-FR`, `en-US`…): drives hyphenation, quotation marks, and e-book metadata. |
+| `--cover IMAGE` | — | Cover image for e-books (jpg, png, gif, svg). |
+| `--djvu-dpi` | `300` | DjVu resolution (72 to 1200). |
+| `-a, --adoc-attr` | — | AsciiDoc attribute: `name`, `name!`, or `name=value` (repeatable). |
+| `--adoc-safe-mode` | `safe` | Asciidoctor safe mode: `unsafe`, `safe`, `server`, or `secure`. |
+| `--strict` | off | Treat pandoc and Asciidoctor warnings as errors. |
+| `--fail-fast` / `--keep-going` | keep-going | Stop at the first failure, or continue with the remaining formats. |
+| `--timeout S` | `600` | Maximum run time allowed for each external tool, in seconds. |
+| `--keep-temp` | off | Keep the working directory (DocBook, intermediate PDF…). |
+| `--xarg=ARG` | — | Argument passed verbatim to pandoc (repeatable). |
+| `--check-deps` | — | Run the dependency check, then exit. |
+| `--list-formats` | — | List supported formats, then exit. |
+| `-v` / `-q` | — | Verbose mode (commands, timings, stack traces) or quiet mode. |
+| `--no-color` | — | Disable colored output (the `NO_COLOR` environment variable is also honored). |
+| `--version` | — | Print the version number (`md2pdf 3.0.0`) and exit. |
 
-### Variables d'environnement
+### Environment Variables
 
-| Variable | Effet |
+| Variable | Effect |
 | :--- | :--- |
-| `NO_COLOR` | Désactive la colorisation. |
-| `MD2PDF_PANDOC`, `MD2PDF_ASCIIDOCTOR`, `MD2PDF_EBOOK_CONVERT`, `MD2PDF_PDF2DJVU`, `MD2PDF_PDFTOPS`, `MD2PDF_LUALATEX`… | Chemin explicite d'un outil, au lieu de celui trouvé dans le `PATH`. Le nom de la variable s'obtient en mettant le nom de l'outil en majuscules et en remplaçant `-` par `_`. |
+| `NO_COLOR` | Disables colored output. |
+| `MD2PDF_PANDOC`, `MD2PDF_ASCIIDOCTOR`, `MD2PDF_EBOOK_CONVERT`, `MD2PDF_PDF2DJVU`, `MD2PDF_PDFTOPS`, `MD2PDF_LUALATEX`… | Explicit path to a tool, overriding the one found on `PATH`. The variable name is the tool name in uppercase, with `-` replaced by `_`. |
 
 ---
 
-## 📝 AsciiDoc : fonctionnement et particularités
+## 📝 AsciiDoc: How It Works and Caveats
 
-pandoc **ne sait pas lire l'AsciiDoc** : il sait seulement en écrire. `md2pdf` passe donc par Asciidoctor, l'implémentation de référence du langage :
+pandoc **cannot read AsciiDoc**; it can only write it. `md2pdf` therefore goes through Asciidoctor, the reference implementation of the language:
 
 ```text
 document.adoc ──asciidoctor -b docbook5──▶ DocBook 5 ──pandoc──▶ PDF / EPUB / ...
 ```
 
-- **Inclusions** (`include::`) et **images** sont résolues par rapport au dossier du document.
-- **Mode `safe`** (par défaut) : les inclusions sont limitées au dossier du document. Pour inclure un fichier situé ailleurs, utilisez `--adoc-safe-mode unsafe`, uniquement sur des documents de confiance.
-- **Échec en cas d'erreur** : une erreur Asciidoctor, comme une inclusion introuvable, fait échouer la conversion au lieu de produire un document incomplet. Avec `--strict`, les avertissements font aussi échouer la conversion.
-- **Blocs littéraux** (`....`) : Asciidoctor les traduit en `<literallayout>`, que pandoc afficherait en police proportionnelle et qui casserait les schémas. `md2pdf` les convertit automatiquement en blocs de code monospace.
-- **Métadonnées** : le titre, l'auteur, la date et `:lang:` de l'en-tête AsciiDoc sont repris.
-- **Limites** : le DocBook ne transmet pas tout. Les rôles CSS personnalisés, certaines mises en forme d'admonitions et les attributs de style propres à `asciidoctor-pdf` ne sont pas rendus. La mise en page reste celle de pandoc et LaTeX, identique à celle du Markdown.
+- **Includes** (`include::`) and **images** are resolved relative to the document's directory.
+- **`safe` mode** (default): includes are restricted to the document's directory. To include a file located elsewhere, use `--adoc-safe-mode unsafe`, and only on trusted documents.
+- **Fail on error**: an Asciidoctor error, such as a missing include, makes the conversion fail instead of producing an incomplete document. With `--strict`, warnings also cause the conversion to fail.
+- **Literal blocks** (`....`): Asciidoctor translates them into `<literallayout>`, which pandoc would render in a proportional font, breaking diagrams. `md2pdf` automatically converts them into monospace code blocks.
+- **Metadata**: the title, author, date, and `:lang:` from the AsciiDoc header are carried over.
+- **Limitations**: DocBook does not carry everything. Custom CSS roles, some admonition styling, and style attributes specific to `asciidoctor-pdf` are not rendered. The layout is the pandoc/LaTeX layout, identical to that of Markdown input.
 
 ---
 
-## 🔀 Métadonnées : qui a priorité ?
+## 🔀 Metadata Precedence
 
-Sur la ligne de commande, pandoc fait passer `-V` et `-M` **avant** les métadonnées du document. Pour ne pas écraser vos réglages, `md2pdf` lit d'abord les métadonnées du document (en-tête YAML ou en-tête AsciiDoc), puis applique l'ordre suivant :
+On the command line, pandoc gives `-V` and `-M` precedence **over** the document's own metadata. To avoid overriding your settings, `md2pdf` first reads the document's metadata (YAML front matter or AsciiDoc header), then applies the following order:
 
-1. **Option passée explicitement** (`--fontsize 12pt`, `--lang fr`…) : elle **prime** sur le document.
-2. **Valeur définie dans le document** (`fontsize: 10pt` dans le YAML, par exemple) : elle est **conservée**.
-3. **Valeur par défaut de md2pdf** : elle ne s'applique **que si** le document ne définit rien.
+1. **Explicitly passed option** (`--fontsize 12pt`, `--lang fr`…): it **takes precedence** over the document.
+2. **Value set in the document** (for example, `fontsize: 10pt` in the YAML): it is **preserved**.
+3. **md2pdf default value**: applied **only if** the document does not set anything.
 
-Exemple d'en-tête Markdown reconnu :
+Example of a recognized Markdown header:
 
 ```yaml
 ---
-title: Mon rapport
-author: Jeanne Martin
-lang: fr
+title: My Report
+author: Jane Smith
+lang: en-US
 fontsize: 12pt
 geometry: margin=2cm
 toc: true
 ---
 ```
 
-Si un livre numérique (EPUB ou FB2) n'a pas de titre, le nom du fichier est utilisé, car ces formats en exigent un.
+If an e-book (EPUB or FB2) has no title, the file name is used, since these formats require one.
 
 ---
 
-## 🛡️ Robustesse et gestion d'erreurs
+## 🛡️ Robustness and Error Handling
 
-| Mécanisme | Détail |
+| Mechanism | Details |
 | :--- | :--- |
-| **Validation précoce** | Options vérifiées (marges, tailles, langue, attributs, couverture), ainsi que la source : existence, droits, fichier non vide, **encodage UTF-8**, détection de l'UTF-16 et des fichiers binaires, avec une commande `iconv` proposée. |
-| **Vérification préalable des dépendances** | **Toutes** les dépendances nécessaires aux formats demandés sont contrôlées avant de commencer, avec la commande d'installation adaptée à la distribution. On ne découvre pas l'absence de Calibre après dix minutes de LaTeX. |
-| **Version de pandoc** | Version minimale vérifiée ; les options sont adaptées à la version (`--embed-resources` ou `--self-contained`, `--syntax-highlighting` ou `--highlight-style`). |
-| **Collisions** | Refus d'écraser la source et refus que deux formats écrivent le même fichier. |
-| **Répertoire de travail isolé** | Les intermédiaires sont placés dans un répertoire temporaire, toujours supprimé, sauf avec `--keep-temp`. |
-| **Publication atomique** | Le fichier est écrit à côté de sa destination, synchronisé (`fsync`), puis renommé avec `os.replace`. Un fichier de sortie n'est **jamais** tronqué, et une version précédente reste intacte en cas d'échec. Les permissions respectent l'`umask`. |
-| **Contrôle du résultat** | Chaque fichier est vérifié par sa signature : `%PDF-`, `%!PS`, `AT&TFORM`, `BOOKMOBI`, `mimetype` EPUB ou ODT, etc. |
-| **Délais** | `--timeout` par outil. Si le délai est dépassé, **tout le groupe de processus** est arrêté (pandoc **et** lualatex), d'abord par SIGTERM, puis par SIGKILL. |
-| **Signaux** | Ctrl-C (130), SIGTERM et SIGHUP (143) : arrêt des processus fils, nettoyage des temporaires, aucun fichier partiel. |
-| **Échecs partiels** | En multi-format, un échec n'interrompt pas les autres formats, sauf avec `--fail-fast`. Les formats qui dépendent d'un intermédiaire en échec sont signalés. Un résumé s'affiche en fin d'exécution et le code de sortie vaut 4. |
-| **Diagnostics ciblés** | Une langue babel manquante, un fichier `.sty` absent ou une police introuvable produisent une explication et la commande d'installation pour la distribution détectée. Les glyphes manquants sont regroupés. |
-| **Sécurité** | Aucun shell n'est utilisé (pas d'injection possible), `stdin` est fermé et Asciidoctor tourne en mode `safe`. |
-| **Erreur interne** | Les exceptions imprévues sont interceptées : message clair, code 70, trace complète avec `--verbose`. |
+| **Early validation** | Options are validated (margins, sizes, language, attributes, cover), as is the source: existence, permissions, non-empty file, **UTF-8 encoding**, detection of UTF-16 and binary files, with a suggested `iconv` command. |
+| **Upfront dependency check** | **All** dependencies required by the requested formats are checked before starting, with the install command for the detected distribution. You won't find out Calibre is missing after ten minutes of LaTeX. |
+| **Pandoc version** | Minimum version enforced; options are adapted to the installed version (`--embed-resources` vs. `--self-contained`, `--syntax-highlighting` vs. `--highlight-style`). |
+| **Collisions** | Refuses to overwrite the source file, and refuses to let two formats write to the same file. |
+| **Isolated working directory** | Intermediate files are placed in a temporary directory that is always deleted, unless `--keep-temp` is set. |
+| **Atomic publishing** | Each file is written next to its destination, flushed to disk (`fsync`), then renamed with `os.replace`. An output file is **never** truncated, and any previous version remains intact on failure. File permissions honor the `umask`. |
+| **Output verification** | Each file is checked against its magic signature: `%PDF-`, `%!PS`, `AT&TFORM`, `BOOKMOBI`, EPUB or ODT `mimetype`, etc. |
+| **Timeouts** | `--timeout` per tool. When the timeout expires, **the entire process group** is terminated (pandoc **and** lualatex), first with SIGTERM, then with SIGKILL. |
+| **Signals** | Ctrl-C (130), SIGTERM and SIGHUP (143): child processes are terminated, temporary files are cleaned up, and no partial file is left behind. |
+| **Partial failures** | In multi-format mode, one failure does not stop the other formats, unless `--fail-fast` is set. Formats that depend on a failed intermediate are reported. A summary is printed at the end and the exit code is 4. |
+| **Targeted diagnostics** | A missing babel language, a missing `.sty` file, or a missing font produces an explanation along with the install command for the detected distribution. Missing glyphs are grouped together. |
+| **Security** | No shell is invoked (no injection possible), `stdin` is closed, and Asciidoctor runs in `safe` mode. |
+| **Internal errors** | Unexpected exceptions are caught: clear message, exit code 70, full stack trace with `--verbose`. |
 
 ---
 
-## 📊 Codes de sortie
+## 📊 Exit Codes
 
-| Code | Signification |
+| Code | Meaning |
 | :--- | :--- |
-| **0** | Succès |
-| **1** | Entrée ou option invalide (fichier manquant, encodage, valeur incorrecte…) |
-| **2** | Dépendance système manquante ou trop ancienne |
-| **3** | Échec de la conversion |
-| **4** | Échec partiel : au moins un format produit et au moins un en échec |
-| **70** | Erreur interne inattendue |
-| **130** | Interruption (Ctrl-C) |
-| **143** | Arrêt demandé (SIGTERM ou SIGHUP) |
+| **0** | Success |
+| **1** | Invalid input or option (missing file, bad encoding, invalid value…) |
+| **2** | Missing or outdated system dependency |
+| **3** | Conversion failed |
+| **4** | Partial failure: at least one format succeeded and at least one failed |
+| **70** | Unexpected internal error |
+| **130** | Interrupted (Ctrl-C) |
+| **143** | Termination requested (SIGTERM or SIGHUP) |
 
 ---
 
-## 🩺 Dépannage
+## 🩺 Troubleshooting
 
-| Symptôme | Cause et solution |
+| Symptom | Cause and fix |
 | :--- | :--- |
-| `Langue LaTeX « french » non installée` | Le paquet babel de la langue manque. Debian/Ubuntu/Mint : `sudo apt install texlive-lang-french`. Fedora/RHEL : `sudo dnf install 'tex(french.ldf)'`. Pour contourner : `--lang en`. |
-| `Fichier(s) LaTeX manquant(s) : xxx.sty` | Fedora/RHEL : `sudo dnf install 'tex(xxx.sty)'`. Debian : `apt-file search xxx.sty` (souvent dans `texlive-latex-extra`). |
-| Filets `┌─┐` absents ou remplacés par des carrés | La police DejaVu Sans Mono manque (`fonts-dejavu-core` ou `dejavu-sans-mono-fonts`), ou le moteur est `pdflatex`. Préférez lualatex. |
-| `délai dépassé` | Document volumineux ou premier lancement de LaTeX (création du cache des polices) : `--timeout 1800`. |
-| `ebook-convert` échoue sur un serveur | md2pdf force `QT_QPA_PLATFORM=offscreen`. Vérifiez que Calibre se lance avec `ebook-convert --version`. |
-| `Asciidoctor a échoué … include file not found` | Inclusion introuvable ou située hors du dossier du document : corrigez le chemin, ou utilisez `--adoc-safe-mode unsafe`. |
-| `n'est pas en UTF-8` | `iconv -f ISO-8859-15 -t UTF-8 doc.md -o doc-utf8.md` |
-| Comportement inattendu | `-v` affiche chaque commande et sa durée ; `--keep-temp` conserve le DocBook et les intermédiaires. |
+| `LaTeX language "french" is not installed` | The babel package for the language is missing. Debian/Ubuntu/Mint: `sudo apt install texlive-lang-french`. Fedora/RHEL: `sudo dnf install 'tex(french.ldf)'`. Workaround: `--lang en`. |
+| `Missing LaTeX file(s): xxx.sty` | Fedora/RHEL: `sudo dnf install 'tex(xxx.sty)'`. Debian: `apt-file search xxx.sty` (often in `texlive-latex-extra`). |
+| Box-drawing characters `┌─┐` missing or replaced by squares | The DejaVu Sans Mono font is missing (`fonts-dejavu-core` or `dejavu-sans-mono-fonts`), or the engine is `pdflatex`. Use lualatex instead. |
+| `timed out` | Large document, or first LaTeX run (font cache being built): `--timeout 1800`. |
+| `ebook-convert` fails on a headless server | md2pdf forces `QT_QPA_PLATFORM=offscreen`. Check that Calibre starts with `ebook-convert --version`. |
+| `Asciidoctor failed … include file not found` | Include not found, or located outside the document's directory: fix the path, or use `--adoc-safe-mode unsafe`. |
+| `is not valid UTF-8` | `iconv -f ISO-8859-15 -t UTF-8 doc.md -o doc-utf8.md` |
+| Unexpected behavior | `-v` prints each command and its duration; `--keep-temp` keeps the DocBook and intermediate files. |
 
 ---
 
 ## 🏗️ Architecture
 
-Un seul fichier (`md2pdf.py`), organisé par responsabilités :
+A single file (`md2pdf.py`), organized by responsibility:
 
-| Composant | Patron | Rôle |
+| Component | Pattern | Role |
 | :--- | :--- | :--- |
-| `Console` | Singleton | Journal colorisé (stderr) et rapports (stdout). |
-| `Platform`, `OsFamily` | — | Détection de la distribution (`/etc/os-release`). |
-| `DEPENDENCIES`, `FORMATS` | Registry | Catalogue des outils (paquets par famille) et des formats (chaîne, signature). |
-| `Toolbox`, `ProcessRunner` | — | Localisation des outils (variables `MD2PDF_*`) et exécution sûre (groupe de processus, délais). |
-| `EngineResolver` | Chain of Responsibility | Choix du moteur LaTeX. |
-| `SourceReader` (`PandocNativeReader`, `AsciiDocReader`) | Strategy | Préparation de la source ; AsciiDoc → DocBook, puis `DocBookPostProcessor`. |
-| `PandocCommandBuilder` | Builder | Ligne de commande pandoc, dans le respect des métadonnées du document. |
-| `Producer` (`PandocProducer`, `PdfDerivedProducer`, `CalibreProducer`) | Strategy | Production de chaque format, intermédiaires mis en cache. |
-| `Publisher` | — | Publication atomique. |
-| `DocumentConverter` | Facade | Orchestration : validation → vérification des dépendances → préparation → production → contrôle → publication. |
-| `Doctor`, `Cli` | — | Diagnostic et interface en ligne de commande. |
+| `Console` | Singleton | Colored logging (stderr) and reports (stdout). |
+| `Platform`, `OsFamily` | — | Distribution detection (`/etc/os-release`). |
+| `DEPENDENCIES`, `FORMATS` | Registry | Catalog of tools (packages per OS family) and formats (pipeline, signature). |
+| `Toolbox`, `ProcessRunner` | — | Tool lookup (`MD2PDF_*` variables) and safe execution (process groups, timeouts). |
+| `EngineResolver` | Chain of Responsibility | LaTeX engine selection. |
+| `SourceReader` (`PandocNativeReader`, `AsciiDocReader`) | Strategy | Source preparation; AsciiDoc → DocBook, then `DocBookPostProcessor`. |
+| `PandocCommandBuilder` | Builder | Builds the pandoc command line while honoring the document's metadata. |
+| `Producer` (`PandocProducer`, `PdfDerivedProducer`, `CalibreProducer`) | Strategy | Generates each format, with cached intermediates. |
+| `Publisher` | — | Atomic publishing. |
+| `DocumentConverter` | Facade | Orchestration: validation → dependency check → preparation → generation → verification → publishing. |
+| `Doctor`, `Cli` | — | Diagnostics and command-line interface. |
 
-Pour ajouter un format, déclarez un `FormatSpec` dans `FORMATS` (avec son éventuel format intermédiaire, ses dépendances et sa signature) et, si besoin, un `Producer`.
+To add a format, declare a `FormatSpec` in `FORMATS` (with its optional intermediate format, dependencies, and signature) and, if needed, a `Producer`.
 
 ---
 
-## 🧪 Tests
+## 🧪 Testing
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-- Les **tests unitaires** n'ont besoin d'aucun outil externe : détection des formats et des distributions, conseils d'installation, Builder, post-traitement DocBook, signatures, délais, validation.
-- Les **tests d'intégration** sont ignorés automatiquement si l'outil requis manque : pandoc, LaTeX, Asciidoctor ou pdftops. Calibre et pdf2djvu y sont **simulés** par de faux exécutables, ce qui permet de tester l'enchaînement mobi/azw3/djvu partout.
-- Pour pointer vers un Asciidoctor installé hors du `PATH` : `MD2PDF_ASCIIDOCTOR=/chemin/asciidoctor python3 -m unittest ...`.
+- **Unit tests** require no external tools: format and distribution detection, install hints, Builder, DocBook post-processing, signatures, timeouts, validation.
+- **Integration tests** are skipped automatically when the required tool is missing: pandoc, LaTeX, Asciidoctor, or pdftops. Calibre and pdf2djvu are **mocked** with fake executables, so the mobi/azw3/djvu pipeline can be tested anywhere.
+- To use an Asciidoctor installed outside `PATH`: `MD2PDF_ASCIIDOCTOR=/path/to/asciidoctor python3 -m unittest ...`.
 
 ---
 
-## ⚖️ Licence & Auteur
+## ⚖️ License & Author
 
-- **Auteur** : LinuXMaine.org
-- **Licence** : MIT
+- **Author**: LinuXMaine.org
+- **License**: MIT

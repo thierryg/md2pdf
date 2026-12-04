@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Tests de md2pdf (bibliothèque standard uniquement).
+md2pdf tests (standard library only).
 
     python3 -m unittest discover -s tests -v
 
-Les tests unitaires ne nécessitent aucun outil externe. Les tests
-d'intégration sont ignorés automatiquement si pandoc, un moteur LaTeX,
-Asciidoctor ou pdftops sont absents. Calibre et pdf2djvu sont simulés par de
-faux exécutables (variables MD2PDF_EBOOK_CONVERT / MD2PDF_PDF2DJVU).
+Unit tests require no external tools. Integration tests are skipped
+automatically when pandoc, a LaTeX engine, Asciidoctor, or pdftops is
+missing. Calibre and pdf2djvu are mocked with fake executables
+(MD2PDF_EBOOK_CONVERT / MD2PDF_PDF2DJVU variables).
 """
 
 from __future__ import annotations
@@ -41,13 +41,13 @@ HAS_PDFTOPS = shutil.which("pdftops") is not None
 
 SAMPLE_MD = textwrap.dedent("""\
     ---
-    title: Essai
+    title: Sample
     lang: en
     ---
 
-    # Titre
+    # Heading
 
-    Texte **gras**.
+    Some **bold** text.
 
     ```
     ┌──┐
@@ -56,12 +56,12 @@ SAMPLE_MD = textwrap.dedent("""\
     """)
 
 SAMPLE_ADOC = textwrap.dedent("""\
-    = Essai AsciiDoc
+    = AsciiDoc Sample
     :lang: en
 
     == Section
 
-    Texte *gras*.
+    Some *bold* text.
 
     ....
     ┌──┐
@@ -103,7 +103,7 @@ class TempDirTestCase(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------- #
-#  Tests unitaires                                                             #
+#  Unit tests                                                                  #
 # --------------------------------------------------------------------------- #
 
 
@@ -172,7 +172,7 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(md2pdf.parse_version("pandoc 2.9.2.1"), (2, 9, 2))
         self.assertEqual(md2pdf.parse_version("Asciidoctor 2.0.26 [https://...]"), (2, 0, 26))
         self.assertEqual(md2pdf.parse_version("pandoc 3.1"), (3, 1))
-        self.assertIsNone(md2pdf.parse_version("rien"))
+        self.assertIsNone(md2pdf.parse_version("nothing"))
 
 
 class ToolboxTests(TempDirTestCase):
@@ -222,11 +222,11 @@ class DocBookPostProcessorTests(TempDirTestCase):
             '<?xml version="1.0" encoding="UTF-8"?>'
             '<article xmlns="http://docbook.org/ns/docbook" version="5.0">'
             '<literallayout class="monospaced">┌─┐</literallayout>'
-            '<literallayout>vers</literallayout></article>'))
+            '<literallayout>verse</literallayout></article>'))
         self.assertEqual(md2pdf.DocBookPostProcessor().process(path), 1)
         text = path.read_text(encoding="utf-8")
         self.assertIn("<programlisting>┌─┐</programlisting>", text)
-        self.assertIn("<literallayout>vers</literallayout>", text)
+        self.assertIn("<literallayout>verse</literallayout>", text)
         self.assertNotIn("ns0:", text)
 
     def test_invalid_xml(self):
@@ -246,7 +246,7 @@ class SignatureTests(TempDirTestCase):
 
 
 class ProcessRunnerTests(unittest.TestCase):
-    @unittest.skipUnless(os.name == "posix" and shutil.which("sleep"), "POSIX requis")
+    @unittest.skipUnless(os.name == "posix" and shutil.which("sleep"), "POSIX required")
     def test_timeout_raises_conversion_error(self):
         runner = md2pdf.ProcessRunner(md2pdf.Console())
         with self.assertRaises(md2pdf.ConversionError):
@@ -281,14 +281,14 @@ class CliValidationTests(TempDirTestCase):
         src = self.write("d.tex", "x")
         code, _, err = run_cli(str(src), "--from", "markdown", "--to", "tex", str(src))
         self.assertEqual(code, md2pdf.ExitCode.INPUT_ERROR)
-        self.assertIn("écraserait", err)
+        self.assertIn("would overwrite", err)
 
     def test_missing_dependency_is_reported_before_work(self):
         src = self.write("d.md", "# x\n")
         with mock.patch.dict(os.environ, {"MD2PDF_PDF2DJVU": str(self.dir / "none")}):
             code, _, err = run_cli(str(src), "--to", "djvu", "--outdir", str(self.dir / "o"))
         if not HAS_PANDOC:
-            self.skipTest("pandoc absent")
+            self.skipTest("pandoc not installed")
         self.assertEqual(code, md2pdf.ExitCode.DEPENDENCY_ERROR)
         self.assertIn("pdf2djvu", err)
         self.assertFalse((self.dir / "o").exists())
@@ -300,8 +300,21 @@ class CliValidationTests(TempDirTestCase):
         outputs = cli._resolve_outputs(ns, src)
         self.assertEqual({k: p.name for k, p in outputs.items()},
                          {"epub": "doc.epub", "epub2": "doc.epub2.epub", "mobi": "doc.mobi"})
-        ns = cli._parser.parse_args([str(src), str(self.dir / "livre.epub")])
+        ns = cli._parser.parse_args([str(src), str(self.dir / "book.epub")])
         self.assertEqual(list(cli._resolve_outputs(ns, src)), ["epub"])
+
+    @unittest.skipUnless(os.name == "posix", "POSIX required")
+    def test_closed_stdout_pipe_is_silent(self):
+        import subprocess
+        proc = subprocess.Popen([sys.executable, str(ROOT / "md2pdf.py"), "--list-formats"],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        # Like "| head": close the reading end before the child writes anything,
+        # so that every write hits a closed pipe (deterministic, no race).
+        proc.stdout.close()
+        stderr = proc.stderr.read().decode()
+        proc.stderr.close()
+        self.assertEqual(proc.wait(timeout=30), 0)
+        self.assertNotIn("BrokenPipeError", stderr)
 
     def test_list_formats_and_check_deps(self):
         code, out, _ = run_cli("--list-formats")
@@ -313,11 +326,11 @@ class CliValidationTests(TempDirTestCase):
 
 
 # --------------------------------------------------------------------------- #
-#  Tests d'intégration                                                         #
+#  Integration tests                                                           #
 # --------------------------------------------------------------------------- #
 
 
-@unittest.skipUnless(HAS_PANDOC, "pandoc absent")
+@unittest.skipUnless(HAS_PANDOC, "pandoc not installed")
 class IntegrationTests(TempDirTestCase):
     def test_markdown_to_pandoc_formats(self):
         src = self.write("doc.md", SAMPLE_MD)
@@ -330,7 +343,7 @@ class IntegrationTests(TempDirTestCase):
             self.assertTrue((out / name).stat().st_size > 0, name)
         self.assertEqual([p.name for p in out.iterdir() if p.name.endswith(".part")], [])
 
-    @unittest.skipUnless(HAS_LATEX, "moteur LaTeX à polices système absent")
+    @unittest.skipUnless(HAS_LATEX, "no LaTeX engine with system font support")
     def test_markdown_to_pdf_and_ps(self):
         src = self.write("doc.md", SAMPLE_MD)
         formats = "pdf,ps" if HAS_PDFTOPS else "pdf"
@@ -338,13 +351,13 @@ class IntegrationTests(TempDirTestCase):
         self.assertEqual(code, 0, err)
         self.assertTrue((self.dir / "o" / "doc.pdf").read_bytes().startswith(b"%PDF-"))
 
-    @unittest.skipUnless(HAS_LATEX, "moteur LaTeX à polices système absent")
+    @unittest.skipUnless(HAS_LATEX, "no LaTeX engine with system font support")
     def test_fake_calibre_and_pdf2djvu(self):
-        """Chaînage EPUB -> Calibre et PDF -> pdf2djvu, outils simulés."""
+        """EPUB -> Calibre and PDF -> pdf2djvu chaining, with mocked tools."""
         src = self.write("doc.md", SAMPLE_MD)
         tools = self.dir / "tools"
         tools.mkdir()
-        # ebook-convert IN OUT ; pdf2djvu --dpi=N -o OUT IN
+        # ebook-convert IN OUT; pdf2djvu --dpi=N -o OUT IN
         calibre = make_tool(tools, "ebook-convert",
                             'head -c 60 /dev/zero > "$2"; printf BOOKMOBI >> "$2"\n')
         djvu = make_tool(tools, "pdf2djvu", 'printf "AT&TFORMxxxx" > "$3"\n')
@@ -366,16 +379,16 @@ class IntegrationTests(TempDirTestCase):
         self.assertTrue((self.dir / "o" / "doc.epub").is_file())
         self.assertFalse((self.dir / "o" / "doc.mobi").exists())
 
-    @unittest.skipUnless(HAS_ASCIIDOCTOR, "Asciidoctor absent")
+    @unittest.skipUnless(HAS_ASCIIDOCTOR, "Asciidoctor not installed")
     def test_asciidoc_input(self):
         src = self.write("doc.adoc", SAMPLE_ADOC)
         code, _, err = run_cli(str(src), "--to", "html,epub", "-d", str(self.dir / "o"))
         self.assertEqual(code, 0, err)
         html = (self.dir / "o" / "doc.html").read_text(encoding="utf-8")
-        self.assertIn("Essai AsciiDoc", html)
-        self.assertIn("<pre", html)  # bloc littéral rendu en monospace
+        self.assertIn("AsciiDoc Sample", html)
+        self.assertIn("<pre", html)  # literal block rendered in monospace
 
-    @unittest.skipUnless(HAS_ASCIIDOCTOR, "Asciidoctor absent")
+    @unittest.skipUnless(HAS_ASCIIDOCTOR, "Asciidoctor not installed")
     def test_asciidoc_missing_include_fails(self):
         src = self.write("bad.adoc", "= T\n\ninclude::absent.adoc[]\n")
         code, _, err = run_cli(str(src), "--to", "html")
